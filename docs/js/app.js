@@ -9,13 +9,15 @@ import {
   trashMessage,
   undoKeep,
   undoTrash,
-} from './gmail-updates.js?v=1.1';
+} from './gmail-updates.js?v=1.2';
 
 const STORAGE_KEY = 'updates_triage_settings_v1';
 
 const els = {
   countBadge: document.getElementById('countBadge'),
   syncBtn: document.getElementById('syncBtn'),
+  updateAppBtn: document.getElementById('updateAppBtn'),
+  checkUpdateBtn: document.getElementById('checkUpdateBtn'),
   settingsBtn: document.getElementById('settingsBtn'),
   authBanner: document.getElementById('authBanner'),
   authBannerText: document.getElementById('authBannerText'),
@@ -239,8 +241,32 @@ function openSettings() {
   els.settingsDialog.showModal();
 }
 
+async function handleCheckForUpdate() {
+  setStatus('Checking for latest version…');
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const reg of regs) {
+        await reg.update().catch(() => {});
+        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+  } catch {
+    // Ignore cache cleanup errors
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set('u', String(Date.now()));
+  window.location.replace(url.toString());
+}
+
 els.settingsBtn.addEventListener('click', openSettings);
 els.syncBtn.addEventListener('click', () => syncUpdates({ interactive: true }));
+if (els.updateAppBtn) els.updateAppBtn.addEventListener('click', handleCheckForUpdate);
+if (els.checkUpdateBtn) els.checkUpdateBtn.addEventListener('click', handleCheckForUpdate);
 els.undoBtn.addEventListener('click', handleUndo);
 
 els.connectBtn.addEventListener('click', () => {
