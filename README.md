@@ -1,6 +1,6 @@
 # Updates Triage PWA
 
-Lightweight, mobile-first Progressive Web App for reviewing Gmail **Updates** (`in:inbox category:updates`) from anywhere on 4G/5G via GitHub Pages (`https://dmhmca.github.io/updates-triage/`).
+Lightweight, mobile-first Progressive Web App for reviewing Gmail **Updates** (`in:inbox category:updates`) from anywhere on 4G/5G via GitHub Pages (`https://dmhmca.github.io/daily-updates-triage/`).
 
 ## Features
 - **Keep (`Read Updates`):** Applies flat top-level `Read Updates` label (auto-created if missing), marks as read, and archives out of Inbox.
