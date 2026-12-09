@@ -1,126 +1,210 @@
 :root {
-  color-scheme: light dark;
-  --bg: #F6F4EE;
-  --surface: #FFFFFF;
-  --surface-alt: #EFECE4;
-  --border: #DDD7C9;
-  --text: #1B2428;
-  --muted: #5C6B73;
-  --primary: #1F4E5F;
-  --primary-fg: #FFFFFF;
-  --keep-bg: #E3F3EC;
-  --keep-fg: #135D3E;
-  --del-bg: #FDECEB;
-  --del-fg: #A8241C;
+  /* Google Material Design 3 (Material You) — Identical to Tri-Mail */
+  --md-surface: #ffffff;
+  --md-surface-container-low: #f7f9fc;
+  --md-surface-container: #f0f4f9;
+  --md-surface-container-high: #e7eef6;
+  --md-outline-variant: #e0e3e7;
+  --md-on-surface: #1b1b1f;
+  --md-on-surface-variant: #444746;
+  --md-on-surface-muted: #6c7075;
+  --md-primary: #0b57d0;
+  --md-primary-hover: #0842a0;
+  --md-on-primary: #ffffff;
+  --md-secondary-container: #d3e3fd;
+  --md-on-secondary-container: #041e49;
+  --md-nav-indicator: #c2e7ff;
+  --md-success: #146c2e;
+  --md-success-container: #e6f4ea;
+  --md-error: #b3261e;
+  --md-error-container: #fce8e6;
+
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --radius-pill: 999px;
+  --font-sans: "Plus Jakarta Sans", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0F1417;
-    --surface: #182026;
-    --surface-alt: #202B33;
-    --border: #2B3842;
-    --text: #ECF1F4;
-    --muted: #93A5B1;
-    --primary: #4DA3BD;
-    --primary-fg: #081318;
-    --keep-bg: #143628;
-    --keep-fg: #7CE3B4;
-    --del-bg: #3D1A18;
-    --del-fg: #FFA8A3;
-  }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-* { box-sizing: border-box; }
-
+html,
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  font-size: 15px;
-  line-height: 1.45;
+  padding: 0;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.48;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
-.hidden { display: none !important; }
+.hidden {
+  display: none !important;
+}
 
-.app-bar {
+/* M3 Compact Top App Bar (Identical to Tri-Mail) */
+.m3-topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
-  background: var(--primary);
-  color: var(--primary-fg);
-  padding: 12px 16px;
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.m3-topbar-inner {
+  max-width: 720px;
+  margin: 0 auto;
+  height: 60px;
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+  gap: 12px;
 }
 
-.app-bar-left {
+.m3-brand {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
 }
 
-.app-bar h1 {
+.m3-app-title {
   margin: 0;
-  font-size: 18px;
+  font-family: var(--font-sans);
+  font-size: 1.375rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--md-on-surface);
 }
 
-.badge {
-  background: rgba(255, 255, 255, 0.22);
-  color: var(--primary-fg);
-  border-radius: 999px;
-  padding: 2px 9px;
-  font-size: 12px;
-  font-weight: 700;
+.m3-version-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--md-on-surface-muted);
 }
 
-.app-bar-actions {
+.m3-top-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 
-.icon-btn {
-  border: 0;
-  background: rgba(255, 255, 255, 0.14);
-  color: inherit;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  font-size: 18px;
+.m3-tonal-btn {
+  appearance: none;
+  border: none;
+  background: var(--md-surface-container);
+  color: var(--md-primary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.m3-tonal-btn:hover:not(:disabled) {
+  background: var(--md-surface-container-high);
+}
+
+.m3-tonal-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.m3-icon-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-size: 1.25rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
+.m3-icon-btn:hover {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+}
+
+/* Main Content */
 .container {
-  max-width: 520px;
+  max-width: 720px;
   margin: 0 auto;
-  padding: 12px 12px 84px;
+  padding: 2px 16px calc(92px + env(safe-area-inset-bottom, 0px));
 }
 
+.status-bar {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  color: var(--md-on-surface-muted);
+}
+
+/* M3 Tonal Summary Strip */
+.m3-summary-strip {
+  margin-bottom: 14px;
+}
+
+.m3-stat-tile {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  border-radius: var(--radius-lg);
+  padding: 12px 16px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.m3-stat-value {
+  font-family: var(--font-sans);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.m3-stat-label {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  opacity: 0.88;
+}
+
+/* Banner */
 .banner {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  background: var(--md-surface-container);
+  border-radius: var(--radius-lg);
   padding: 16px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   text-align: center;
 }
 
-.banner p { margin: 0 0 12px; color: var(--muted); }
-
-.status-bar {
-  font-size: 13px;
-  color: var(--muted);
-  padding: 6px 4px 10px;
+.banner p {
+  margin: 0 0 12px;
+  color: var(--md-on-surface-variant);
+  font-size: 0.88rem;
 }
 
+/* M3 Tonal Cards */
 .cards {
   display: flex;
   flex-direction: column;
@@ -128,11 +212,10 @@ body {
 }
 
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 12px 14px;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  background: var(--md-surface-container-low);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  transition: opacity 0.2s ease, transform 0.2s ease, background 0.15s ease;
 }
 
 .card.busy {
@@ -144,16 +227,15 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 4px;
+  gap: 10px;
+  margin-bottom: 3px;
 }
 
 .card-sender {
+  font-family: var(--font-sans);
   font-weight: 700;
-  color: var(--text);
-  font-size: 14px;
+  color: var(--md-on-surface);
+  font-size: 0.94rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -161,31 +243,48 @@ body {
 
 .card-time {
   flex-shrink: 0;
+  font-size: 0.74rem;
+  color: var(--md-on-surface-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .card-subject {
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--md-on-surface);
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: 0.9rem;
 }
 
 .card-snippet {
   margin: 0 0 10px;
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 0.82rem;
+  color: var(--md-on-surface-variant);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
+.expand-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--md-primary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 2px 0 10px;
+  cursor: pointer;
+}
+
 .card-body {
-  margin: 8px 0 12px;
-  padding: 10px;
-  background: var(--surface-alt);
-  border-radius: 10px;
-  font-size: 13px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-md);
+  font-size: 0.84rem;
+  color: var(--md-on-surface-variant);
   white-space: pre-wrap;
   word-break: break-word;
   max-height: 260px;
@@ -198,140 +297,180 @@ body {
   gap: 8px;
 }
 
+/* M3 Pill Buttons */
 .btn {
-  border: 0;
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: 14px;
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
   font-weight: 600;
+  min-height: 42px;
+  padding: 0 16px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.15s ease, transform 0.08s ease;
+}
+
+.btn:active {
+  transform: scale(0.98);
 }
 
 .btn-primary {
-  background: var(--primary);
-  color: var(--primary-fg);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.btn-primary:hover {
+  background: var(--md-primary-hover);
 }
 
 .btn-keep {
-  background: var(--keep-bg);
-  color: var(--keep-fg);
+  background: var(--md-success-container);
+  color: var(--md-success);
 }
 
 .btn-delete {
-  background: var(--del-bg);
-  color: var(--del-fg);
+  background: var(--md-error-container);
+  color: var(--md-error);
 }
 
 .btn-ghost {
   background: transparent;
-  color: var(--muted);
+  color: var(--md-on-surface-variant);
 }
 
-.expand-btn {
-  border: 0;
-  background: transparent;
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 0 0 8px;
-  cursor: pointer;
+.btn-ghost:hover {
+  background: var(--md-surface-container);
 }
 
+/* Empty State (Matches Tri-Mail) */
 .empty-state {
+  background: var(--md-surface-container-low);
+  border-radius: var(--radius-xl);
+  padding: 44px 20px;
   text-align: center;
-  padding: 48px 16px;
-  color: var(--muted);
+  margin-top: 8px;
 }
 
 .empty-icon {
-  font-size: 36px;
+  font-size: 2rem;
   margin-bottom: 8px;
-  color: var(--keep-fg);
+  color: var(--md-success);
 }
 
 .empty-state h2 {
   margin: 0 0 6px;
-  color: var(--text);
-  font-size: 18px;
+  font-family: var(--font-sans);
+  color: var(--md-on-surface);
+  font-size: 1.05rem;
 }
 
+.empty-state p {
+  margin: 0;
+  color: var(--md-on-surface-variant);
+  font-size: 0.86rem;
+}
+
+/* M3 Snackbar */
 .snackbar {
   position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: 16px;
-  max-width: 496px;
-  margin: 0 auto;
-  background: #1E293B;
-  color: #F8FAFC;
-  border-radius: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: min(440px, calc(100% - 32px));
+  background: #303033;
+  color: #f2f0f4;
+  border-radius: var(--radius-md);
   padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-  z-index: 20;
+  font-size: 0.85rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  z-index: 40;
 }
 
 .snackbar-btn {
-  border: 0;
+  appearance: none;
+  border: none;
   background: transparent;
-  color: #60A5FA;
+  color: #a8c7fa;
+  font-family: var(--font-sans);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 0.84rem;
   cursor: pointer;
 }
 
+/* M3 Settings Dialog */
 .dialog {
-  width: min(92vw, 440px);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  border: none;
   padding: 0;
-  background: var(--surface);
-  color: var(--text);
+  border-radius: var(--radius-xl);
+  width: min(520px, calc(100% - 24px));
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
 }
 
 .dialog::backdrop {
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(27, 27, 31, 0.45);
 }
 
 .dialog-body {
-  padding: 16px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .dialog-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 12px;
 }
 
-.dialog-header h2 { margin: 0; font-size: 17px; }
+.dialog-header h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.2rem;
+}
+
+.dialog-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--md-on-surface-variant);
+}
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--muted);
+  gap: 5px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
 }
 
 .field input,
 .field select {
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
-  font-size: 14px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-family: inherit;
+  font-size: 0.94rem;
 }
 
 .dialog-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 6px;
+  padding-top: 6px;
 }

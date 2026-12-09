@@ -1,5 +1,5 @@
-const CACHE_NAME = 'updates-triage-v1';
-const ASSETS = ['./', './index.html', './styles.css?v=1.0', './manifest.json', './js/app.js?v=1.0', './js/gmail-updates.js?v=1.0'];
+const CACHE_NAME = 'updates-triage-v2';
+const ASSETS = ['./', './index.html', './styles.css?v=1.1', './manifest.json', './js/app.js?v=1.1', './js/gmail-updates.js?v=1.1'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

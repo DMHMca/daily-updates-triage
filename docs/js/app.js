@@ -9,7 +9,7 @@ import {
   trashMessage,
   undoKeep,
   undoTrash,
-} from './gmail-updates.js?v=1.0';
+} from './gmail-updates.js?v=1.1';
 
 const STORAGE_KEY = 'updates_triage_settings_v1';
 
