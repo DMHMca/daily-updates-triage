@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1F4E5F" />
+  <title>Updates Triage</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css?v=1.0" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="app-bar-left">
+      <h1>Updates Triage</h1>
+      <span id="countBadge" class="badge">0</span>
+    </div>
+    <div class="app-bar-actions">
+      <button id="syncBtn" class="icon-btn" title="Refresh updates" aria-label="Refresh">↻</button>
+      <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="authBanner" class="banner hidden">
+      <p id="authBannerText">Connect Gmail to review your Updates messages.</p>
+      <button id="connectBtn" class="btn btn-primary">Connect Gmail</button>
+    </section>
+
+    <div id="statusBar" class="status-bar hidden"></div>
+
+    <section id="updatesList" class="cards" aria-live="polite"></section>
+
+    <section id="emptyState" class="empty-state hidden">
+      <div class="empty-icon">✓</div>
+      <h2>All caught up</h2>
+      <p>No unread or inbox Updates messages remaining in this window.</p>
+    </section>
+  </main>
+
+  <!-- Undo Snackbar -->
+  <div id="snackbar" class="snackbar hidden" role="status">
+    <span id="snackbarText"></span>
+    <button id="undoBtn" class="snackbar-btn">Undo</button>
+  </div>
+
+  <!-- Settings Dialog -->
+  <dialog id="settingsDialog" class="dialog">
+    <form method="dialog" class="dialog-body">
+      <div class="dialog-header">
+        <h2>Settings</h2>
+        <button type="submit" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <label class="field">
+        <span>Google OAuth Client ID (same as Tri-Mail)</span>
+        <input id="clientIdInput" type="text" placeholder="123456789-abc.apps.googleusercontent.com" autocomplete="off" />
+      </label>
+
+      <label class="field">
+        <span>Lookback window</span>
+        <select id="windowSelect">
+          <option value="7">Last 7 days</option>
+          <option value="2">Last 48 hours</option>
+          <option value="1">Last 24 hours</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Keep action</span>
+        <select id="keepModeSelect">
+          <option value="label_archive">Label "Read Updates" + Archive</option>
+          <option value="archive_only">Archive only (no label)</option>
+        </select>
+      </label>
+
+      <div class="dialog-footer">
+        <button type="button" id="signOutBtn" class="btn btn-ghost">Sign out</button>
+        <button type="button" id="saveSettingsBtn" class="btn btn-primary">Save &amp; Sync</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./js/app.js?v=1.0"></script>
+</body>
+</html>

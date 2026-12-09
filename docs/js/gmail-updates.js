@@ -1,0 +1,199 @@
+/**
+ * Gmail Updates Triage Client (Browser PWA via Google Identity Services)
+ * Scope: https://www.googleapis.com/auth/gmail.modify ONLY (no send, no permanent delete).
+ */
+
+const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const SCOPE = 'https://www.googleapis.com/auth/gmail.modify';
+export const READ_UPDATES_LABEL = 'Read Updates';
+
+let accessToken = null;
+let tokenExpiresAt = 0;
+let cachedLabelId = null;
+
+function decodeBase64Url(input = '') {
+  if (!input) return '';
+  const b64 = input.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  const bin = atob(padded);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+}
+
+function extractPlainText(payload) {
+  if (!payload) return '';
+  if (payload.mimeType === 'text/plain' && payload.body?.data) {
+    return decodeBase64Url(payload.body.data);
+  }
+  if (Array.isArray(payload.parts)) {
+    for (const p of payload.parts) {
+      if (p.mimeType === 'text/plain' && p.body?.data) {
+        return decodeBase64Url(p.body.data);
+      }
+    }
+    for (const p of payload.parts) {
+      const nested = extractPlainText(p);
+      if (nested) return nested;
+    }
+  }
+  if (payload.body?.data) {
+    return decodeBase64Url(payload.body.data).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
+
+export function clearSession() {
+  if (accessToken && window.google?.accounts?.oauth2?.revoke) {
+    try { window.google.accounts.oauth2.revoke(accessToken); } catch {}
+  }
+  accessToken = null;
+  tokenExpiresAt = 0;
+  cachedLabelId = null;
+}
+
+export function hasValidToken() {
+  return Boolean(accessToken && Date.now() < tokenExpiresAt - 30_000);
+}
+
+export function requestAccessToken(clientId, { prompt = '' } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!clientId) return reject(new Error('Missing Google OAuth Client ID.'));
+    if (!window.google?.accounts?.oauth2) {
+      return reject(new Error('Google Identity Services script has not loaded yet.'));
+    }
+    if (hasValidToken() && prompt !== 'consent') {
+      return resolve(accessToken);
+    }
+    const client = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: SCOPE,
+      callback: (resp) => {
+        if (resp?.error) {
+          return reject(new Error(resp.error_description || resp.error));
+        }
+        accessToken = resp.access_token;
+        tokenExpiresAt = Date.now() + Number(resp.expires_in || 3600) * 1000;
+        resolve(accessToken);
+      },
+      error_callback: (err) => reject(new Error(err?.message || 'OAuth popup closed or blocked.')),
+    });
+    client.requestAccessToken({ prompt });
+  });
+}
+
+async function gmailFetch(path, { method = 'GET', body = null } = {}) {
+  if (!accessToken) throw new Error('Not signed in to Gmail.');
+  // Safety guard: never allow send or permanent delete
+  if (/\/send(\b|$)|\/messages\/[^/]+$/i.test(path) && method === 'DELETE') {
+    throw new Error('Blocked unsafe Gmail endpoint.');
+  }
+  const res = await fetch(`${GMAIL_API}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  if (res.status === 401) {
+    accessToken = null;
+    tokenExpiresAt = 0;
+    throw new Error('Gmail session expired. Please reconnect.');
+  }
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error(`Gmail API ${res.status}: ${txt.slice(0, 140)}`);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+export async function ensureReadUpdatesLabel() {
+  if (cachedLabelId) return cachedLabelId;
+  const data = await gmailFetch('/labels');
+  const existing = (data?.labels || []).find(
+    (l) => l.name?.toLowerCase() === READ_UPDATES_LABEL.toLowerCase()
+  );
+  if (existing) {
+    cachedLabelId = existing.id;
+    return cachedLabelId;
+  }
+  const created = await gmailFetch('/labels', {
+    method: 'POST',
+    body: {
+      name: READ_UPDATES_LABEL,
+      labelListVisibility: 'labelShow',
+      messageListVisibility: 'show',
+    },
+  });
+  cachedLabelId = created.id;
+  return cachedLabelId;
+}
+
+export async function listUpdateMessages({ days = 7, maxResults = 40 } = {}) {
+  const q = encodeURIComponent(`in:inbox category:updates newer_than:${days}d`);
+  const list = await gmailFetch(`/messages?q=${q}&maxResults=${maxResults}`);
+  const ids = (list?.messages || []).map((m) => m.id);
+  if (!ids.length) return [];
+
+  const items = await Promise.all(
+    ids.map((id) =>
+      gmailFetch(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`)
+    )
+  );
+
+  return items.map((m) => {
+    const headers = Object.fromEntries(
+      (m.payload?.headers || []).map((h) => [h.name.toLowerCase(), h.value])
+    );
+    const rawFrom = headers.from || 'Unknown sender';
+    const senderName = rawFrom.replace(/<[^>]+>/g, '').replace(/"/g, '').trim() || rawFrom;
+    return {
+      id: m.id,
+      threadId: m.threadId,
+      sender: senderName,
+      subject: headers.subject || '(No subject)',
+      dateMs: Number(m.internalDate || 0),
+      snippet: m.snippet || '',
+      unread: (m.labelIds || []).includes('UNREAD'),
+    };
+  }).sort((a, b) => b.dateMs - a.dateMs);
+}
+
+export async function fetchMessageBody(id) {
+  const full = await gmailFetch(`/messages/${id}?format=full`);
+  return extractPlainText(full?.payload) || full?.snippet || '(No readable text body)';
+}
+
+export async function keepMessage(id, { useLabel = true } = {}) {
+  const addLabelIds = [];
+  if (useLabel) {
+    const labelId = await ensureReadUpdatesLabel();
+    addLabelIds.push(labelId);
+  }
+  await gmailFetch(`/messages/${id}/modify`, {
+    method: 'POST',
+    body: {
+      addLabelIds,
+      removeLabelIds: ['INBOX', 'UNREAD'],
+    },
+  });
+  return { labelId: addLabelIds[0] || null };
+}
+
+export async function trashMessage(id) {
+  await gmailFetch(`/messages/${id}/trash`, { method: 'POST' });
+}
+
+export async function undoKeep(id, { labelId = null, wasUnread = false } = {}) {
+  const addLabelIds = ['INBOX'];
+  if (wasUnread) addLabelIds.push('UNREAD');
+  const removeLabelIds = labelId ? [labelId] : [];
+  await gmailFetch(`/messages/${id}/modify`, {
+    method: 'POST',
+    body: { addLabelIds, removeLabelIds },
+  });
+}
+
+export async function undoTrash(id) {
+  await gmailFetch(`/messages/${id}/untrash`, { method: 'POST' });
+}

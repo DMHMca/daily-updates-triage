@@ -1,0 +1,26 @@
+{
+  "name": "Updates Triage",
+  "short_name": "Updates",
+  "description": "Mobile-first Gmail Updates review PWA — Keep (Read Updates + Archive) or Delete (Trash) in one tap.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F6F4EE",
+  "theme_color": "#1F4E5F",
+  "lang": "en-GB",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
