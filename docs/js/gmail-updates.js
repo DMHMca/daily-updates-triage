@@ -20,24 +20,64 @@ function decodeBase64Url(input = '') {
   return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
 }
 
-function extractPlainText(payload) {
-  if (!payload) return '';
-  if (payload.mimeType === 'text/plain' && payload.body?.data) {
-    return decodeBase64Url(payload.body.data);
-  }
+function decodeHtmlEntities(text = '') {
+  if (!text) return '';
+  const doc = new DOMParser().parseFromString(text, 'text/html');
+  return (doc.body?.textContent || '').replace(/[\u034f\u200b-\u200f\ufeff]+/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function htmlToCleanText(html = '') {
+  if (!html) return '';
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('style, script, head, title, noscript, svg, meta, link, img, iframe, object').forEach((el) => el.remove());
+  doc.querySelectorAll('br').forEach((el) => el.replaceWith('\n'));
+  doc.querySelectorAll('p, div, li, tr, h1, h2, h3, h4, h5, h6, section, article, blockquote').forEach((el) => {
+    el.prepend(doc.createTextNode('\n'));
+    el.append(doc.createTextNode('\n'));
+  });
+  return (doc.body?.textContent || '')
+    .replace(/[\u034f\u200b-\u200f\ufeff]+/g, '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function findPartByMime(payload, mimeType) {
+  if (!payload) return null;
+  if (payload.mimeType === mimeType && payload.body?.data) return payload.body.data;
   if (Array.isArray(payload.parts)) {
     for (const p of payload.parts) {
-      if (p.mimeType === 'text/plain' && p.body?.data) {
-        return decodeBase64Url(p.body.data);
-      }
-    }
-    for (const p of payload.parts) {
-      const nested = extractPlainText(p);
-      if (nested) return nested;
+      const found = findPartByMime(p, mimeType);
+      if (found) return found;
     }
   }
+  return null;
+}
+
+function extractPlainText(payload) {
+  if (!payload) return '';
+  const plainData = findPartByMime(payload, 'text/plain');
+  if (plainData) {
+    const raw = decodeBase64Url(plainData);
+    // Some senders put HTML inside text/plain parts
+    if (/<(?:html|body|div|table|p|br|style)\b/i.test(raw)) {
+      return htmlToCleanText(raw);
+    }
+    return raw
+      .replace(/[\u034f\u200b-\u200f\ufeff]+/g, '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+  const htmlData = findPartByMime(payload, 'text/html');
+  if (htmlData) {
+    return htmlToCleanText(decodeBase64Url(htmlData));
+  }
   if (payload.body?.data) {
-    return decodeBase64Url(payload.body.data).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return htmlToCleanText(decodeBase64Url(payload.body.data));
   }
   return '';
 }
@@ -153,7 +193,7 @@ export async function listUpdateMessages({ days = 7, maxResults = 40 } = {}) {
       sender: senderName,
       subject: headers.subject || '(No subject)',
       dateMs: Number(m.internalDate || 0),
-      snippet: m.snippet || '',
+      snippet: decodeHtmlEntities(m.snippet || ''),
       unread: (m.labelIds || []).includes('UNREAD'),
     };
   }).sort((a, b) => b.dateMs - a.dateMs);
