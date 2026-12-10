@@ -26,6 +26,29 @@ function decodeHtmlEntities(text = '') {
   return (doc.body?.textContent || '').replace(/[\u034f\u200b-\u200f\ufeff]+/g, '').replace(/\s+/g, ' ').trim();
 }
 
+function stripCssNoise(text = '') {
+  if (!text) return '';
+  let out = text;
+  // Remove @media / @font-face / @import blocks (including nested braces)
+  for (let i = 0; i < 3; i += 1) {
+    out = out.replace(/@(?:media|font-face|keyframes|supports)[^{]*\{(?:[^{}]*|\{[^{}]*\})*\}/gi, ' ');
+  }
+  out = out.replace(/@import[^;\n]+;?/gi, ' ');
+  // Remove CSS rule blocks like ".class, body { prop: val; }"
+  out = out.replace(/[.#a-zA-Z0-9_\-\[\]="':,\s>*+~]+\{[^{}]*:[^{}]*\}/g, ' ');
+  // Drop any leftover lines that are clearly CSS fragments
+  out = out
+    .split('\n')
+    .filter((line) => !/!important\s*;|\b(?:max-width|min-width|text-decoration|background-color|font-family|border-collapse|mso-table)\s*:/i.test(line))
+    .join('\n');
+  return out
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function htmlToCleanText(html = '') {
   if (!html) return '';
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -35,14 +58,10 @@ function htmlToCleanText(html = '') {
     el.prepend(doc.createTextNode('\n'));
     el.append(doc.createTextNode('\n'));
   });
-  return (doc.body?.textContent || '')
+  const text = (doc.body?.textContent || '')
     .replace(/[\u034f\u200b-\u200f\ufeff]+/g, '')
-    .replace(/\u00a0/g, ' ')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n[ \t]+/g, '\n')
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+    .replace(/\u00a0/g, ' ');
+  return stripCssNoise(text);
 }
 
 function findPartByMime(payload, mimeType) {
@@ -60,19 +79,23 @@ function findPartByMime(payload, mimeType) {
 function extractPlainText(payload) {
   if (!payload) return '';
   const plainData = findPartByMime(payload, 'text/plain');
+  const htmlData = findPartByMime(payload, 'text/html');
   if (plainData) {
     const raw = decodeBase64Url(plainData);
-    // Some senders put HTML inside text/plain parts
-    if (/<(?:html|body|div|table|p|br|style)\b/i.test(raw)) {
-      return htmlToCleanText(raw);
+    const hasMarkupOrCss = /<(?:html|body|div|table|p|br|style)\b|@media\b|!important\s*;/i.test(raw);
+    if (!hasMarkupOrCss) {
+      return raw
+        .replace(/[\u034f\u200b-\u200f\ufeff]+/g, '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
     }
-    return raw
-      .replace(/[\u034f\u200b-\u200f\ufeff]+/g, '')
-      .replace(/\r\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+    if (htmlData) {
+      const fromHtml = htmlToCleanText(decodeBase64Url(htmlData));
+      if (fromHtml) return fromHtml;
+    }
+    return htmlToCleanText(raw);
   }
-  const htmlData = findPartByMime(payload, 'text/html');
   if (htmlData) {
     return htmlToCleanText(decodeBase64Url(htmlData));
   }
