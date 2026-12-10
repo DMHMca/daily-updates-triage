@@ -5,11 +5,35 @@
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.modify';
+const TOKEN_CACHE_KEY = 'updates_triage_token_v1';
+const LOGIN_HINT = 'd.mcaughtry@gmail.com';
 export const READ_UPDATES_LABEL = 'Read Updates';
 
 let accessToken = null;
 let tokenExpiresAt = 0;
 let cachedLabelId = null;
+
+function restoreCachedToken() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TOKEN_CACHE_KEY) || 'null');
+    if (saved?.accessToken && Number(saved.tokenExpiresAt) > Date.now() + 30_000) {
+      accessToken = saved.accessToken;
+      tokenExpiresAt = Number(saved.tokenExpiresAt);
+    }
+  } catch {}
+}
+
+function persistCachedToken() {
+  try {
+    if (accessToken && tokenExpiresAt > Date.now()) {
+      localStorage.setItem(TOKEN_CACHE_KEY, JSON.stringify({ accessToken, tokenExpiresAt }));
+    } else {
+      localStorage.removeItem(TOKEN_CACHE_KEY);
+    }
+  } catch {}
+}
+
+restoreCachedToken();
 
 function decodeBase64Url(input = '') {
   if (!input) return '';
@@ -112,6 +136,7 @@ export function clearSession() {
   accessToken = null;
   tokenExpiresAt = 0;
   cachedLabelId = null;
+  persistCachedToken();
 }
 
 export function hasValidToken() {
@@ -121,26 +146,28 @@ export function hasValidToken() {
 export function requestAccessToken(clientId, { prompt = '' } = {}) {
   return new Promise((resolve, reject) => {
     if (!clientId) return reject(new Error('Missing Google OAuth Client ID.'));
-    if (!window.google?.accounts?.oauth2) {
-      return reject(new Error('Google Identity Services script has not loaded yet.'));
-    }
     if (hasValidToken() && prompt !== 'consent') {
       return resolve(accessToken);
+    }
+    if (!window.google?.accounts?.oauth2) {
+      return reject(new Error('Google Identity Services script has not loaded yet.'));
     }
     const client = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: SCOPE,
+      hint: LOGIN_HINT,
       callback: (resp) => {
         if (resp?.error) {
           return reject(new Error(resp.error_description || resp.error));
         }
         accessToken = resp.access_token;
         tokenExpiresAt = Date.now() + Number(resp.expires_in || 3600) * 1000;
+        persistCachedToken();
         resolve(accessToken);
       },
       error_callback: (err) => reject(new Error(err?.message || 'OAuth popup closed or blocked.')),
     });
-    client.requestAccessToken({ prompt });
+    client.requestAccessToken({ prompt, hint: LOGIN_HINT });
   });
 }
 
