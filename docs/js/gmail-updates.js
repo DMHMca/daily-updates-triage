@@ -254,13 +254,16 @@ export async function fetchMessageBody(id) {
   return extractPlainText(full?.payload) || full?.snippet || '(No readable text body)';
 }
 
-export async function keepMessage(id, { useLabel = true } = {}) {
+export async function keepMessage(id, { useLabel = true, threadId = '' } = {}) {
   const addLabelIds = [];
   if (useLabel) {
     const labelId = await ensureReadUpdatesLabel();
     addLabelIds.push(labelId);
   }
-  await gmailFetch(`/messages/${id}/modify`, {
+  const endpoint = threadId
+    ? `/threads/${encodeURIComponent(threadId)}/modify`
+    : `/messages/${encodeURIComponent(id)}/modify`;
+  await gmailFetch(endpoint, {
     method: 'POST',
     body: {
       addLabelIds,
@@ -270,20 +273,29 @@ export async function keepMessage(id, { useLabel = true } = {}) {
   return { labelId: addLabelIds[0] || null };
 }
 
-export async function trashMessage(id) {
-  await gmailFetch(`/messages/${id}/trash`, { method: 'POST' });
+export async function trashMessage(id, threadId = '') {
+  const endpoint = threadId
+    ? `/threads/${encodeURIComponent(threadId)}/trash`
+    : `/messages/${encodeURIComponent(id)}/trash`;
+  await gmailFetch(endpoint, { method: 'POST' });
 }
 
-export async function undoKeep(id, { labelId = null, wasUnread = false } = {}) {
+export async function undoKeep(id, { labelId = null, wasUnread = false, threadId = '' } = {}) {
   const addLabelIds = ['INBOX'];
   if (wasUnread) addLabelIds.push('UNREAD');
   const removeLabelIds = labelId ? [labelId] : [];
-  await gmailFetch(`/messages/${id}/modify`, {
+  const endpoint = threadId
+    ? `/threads/${encodeURIComponent(threadId)}/modify`
+    : `/messages/${encodeURIComponent(id)}/modify`;
+  await gmailFetch(endpoint, {
     method: 'POST',
     body: { addLabelIds, removeLabelIds },
   });
 }
 
-export async function undoTrash(id) {
-  await gmailFetch(`/messages/${id}/untrash`, { method: 'POST' });
+export async function undoTrash(id, threadId = '') {
+  const endpoint = threadId
+    ? `/threads/${encodeURIComponent(threadId)}/untrash`
+    : `/messages/${encodeURIComponent(id)}/untrash`;
+  await gmailFetch(endpoint, { method: 'POST' });
 }

@@ -9,7 +9,7 @@ import {
   trashMessage,
   undoKeep,
   undoTrash,
-} from './gmail-updates.js?v=1.2';
+} from './gmail-updates.js?v=1.3';
 
 const STORAGE_KEY = 'updates_triage_settings_v1';
 
@@ -77,6 +77,7 @@ function formatTime(ms) {
 function showSnackbar(text, action) {
   lastAction = action;
   els.snackbarText.textContent = text;
+  els.undoBtn.classList.toggle('hidden', !action);
   els.snackbar.classList.remove('hidden');
   clearTimeout(snackbarTimer);
   snackbarTimer = setTimeout(() => {
@@ -169,9 +170,12 @@ function render() {
 async function handleKeep(msg, card) {
   card.classList.add('busy');
   try {
+    if (!hasValidToken() && settings.googleClientId) {
+      await requestAccessToken(settings.googleClientId, { prompt: '' });
+    }
     const useLabel = settings.keepMode === 'label_archive';
-    const { labelId } = await keepMessage(msg.id, { useLabel });
-    messages = messages.filter((m) => m.id !== msg.id);
+    const { labelId } = await keepMessage(msg.id, { useLabel, threadId: msg.threadId });
+    messages = messages.filter((m) => (msg.threadId ? m.threadId !== msg.threadId : m.id !== msg.id));
     render();
     showSnackbar(useLabel ? `Filed to ${READ_UPDATES_LABEL}` : 'Archived', {
       type: 'keep',
@@ -181,19 +185,24 @@ async function handleKeep(msg, card) {
   } catch (err) {
     card.classList.remove('busy');
     setStatus(`Keep failed: ${err.message}`);
+    showSnackbar(`Keep failed: ${err.message}`, null);
   }
 }
 
 async function handleDelete(msg, card) {
   card.classList.add('busy');
   try {
-    await trashMessage(msg.id);
-    messages = messages.filter((m) => m.id !== msg.id);
+    if (!hasValidToken() && settings.googleClientId) {
+      await requestAccessToken(settings.googleClientId, { prompt: '' });
+    }
+    await trashMessage(msg.id, msg.threadId);
+    messages = messages.filter((m) => (msg.threadId ? m.threadId !== msg.threadId : m.id !== msg.id));
     render();
-    showSnackbar('Moved to Trash', { type: 'trash', msg });
+    showSnackbar('Moved to Gmail Bin', { type: 'trash', msg });
   } catch (err) {
     card.classList.remove('busy');
     setStatus(`Delete failed: ${err.message}`);
+    showSnackbar(`Delete failed: ${err.message}`, null);
   }
 }
 
@@ -205,9 +214,13 @@ async function handleUndo() {
   setStatus('Undoing…');
   try {
     if (action.type === 'keep') {
-      await undoKeep(action.msg.id, { labelId: action.labelId, wasUnread: action.msg.unread });
+      await undoKeep(action.msg.id, {
+        labelId: action.labelId,
+        wasUnread: action.msg.unread,
+        threadId: action.msg.threadId,
+      });
     } else {
-      await undoTrash(action.msg.id);
+      await undoTrash(action.msg.id, action.msg.threadId);
     }
     messages = [action.msg, ...messages].sort((a, b) => b.dateMs - a.dateMs);
     setStatus('');
