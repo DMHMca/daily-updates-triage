@@ -149,7 +149,7 @@ function findUnsubscribeUrlInHtml(html = '') {
       const href = (a.getAttribute('href') || '').trim();
       const label = (a.textContent || '').trim();
       if (!/^https?:\/\//i.test(href)) continue;
-      if (/unsubscribe|opt[\s-]?out|email preferences|manage subscriptions/i.test(`${label} ${href}`)) {
+      if (/unsubscribe|opt[\s-]?out|email preferences|manage subscriptions|notification settings|email settings/i.test(`${label} ${href}`)) {
         return href;
       }
     }

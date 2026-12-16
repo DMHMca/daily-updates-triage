@@ -9,7 +9,7 @@ import {
   trashMessage,
   undoKeep,
   undoTrash,
-} from './gmail-updates.js?v=1.4';
+} from './gmail-updates.js?v=1.5';
 
 const STORAGE_KEY = 'updates_triage_settings_v1';
 
@@ -133,11 +133,36 @@ function render() {
     unsubBtn.type = 'button';
     unsubBtn.className = 'unsub-btn';
     unsubBtn.textContent = 'Unsubscribe';
-    unsubBtn.hidden = !msg.unsubscribeUrl;
-    unsubBtn.addEventListener('click', () => {
-      if (!msg.unsubscribeUrl) return;
-      window.open(msg.unsubscribeUrl, '_blank', 'noopener,noreferrer');
-      showSnackbar(`Opened unsubscribe page for ${msg.sender}`, null);
+    unsubBtn.addEventListener('click', async () => {
+      if (msg.unsubscribeUrl) {
+        window.open(msg.unsubscribeUrl, '_blank', 'noopener,noreferrer');
+        showSnackbar(`Opened unsubscribe page for ${msg.sender}`, null);
+        return;
+      }
+      unsubBtn.disabled = true;
+      unsubBtn.textContent = 'Finding…';
+      try {
+        if (!hasValidToken() && settings.googleClientId) {
+          await requestAccessToken(settings.googleClientId, { prompt: '' });
+        }
+        const res = await fetchMessageBody(msg.id);
+        if (res?.text && !bodyEl.dataset.loaded) {
+          bodyEl.textContent = res.text;
+          bodyEl.dataset.loaded = '1';
+        }
+        if (res?.unsubscribeUrl) {
+          msg.unsubscribeUrl = res.unsubscribeUrl;
+          window.open(msg.unsubscribeUrl, '_blank', 'noopener,noreferrer');
+          showSnackbar(`Opened unsubscribe page for ${msg.sender}`, null);
+        } else {
+          showSnackbar('No unsubscribe link found in this email.', null);
+        }
+      } catch (err) {
+        showSnackbar(`Could not find unsubscribe link: ${err.message}`, null);
+      } finally {
+        unsubBtn.disabled = false;
+        unsubBtn.textContent = 'Unsubscribe';
+      }
     });
 
     utilRow.append(expandBtn, unsubBtn);
