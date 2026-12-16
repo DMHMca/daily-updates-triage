@@ -9,7 +9,7 @@ import {
   trashMessage,
   undoKeep,
   undoTrash,
-} from './gmail-updates.js?v=1.3';
+} from './gmail-updates.js?v=1.4';
 
 const STORAGE_KEY = 'updates_triage_settings_v1';
 
@@ -121,9 +121,26 @@ function render() {
     snippet.className = 'card-snippet';
     snippet.textContent = msg.snippet;
 
+    const utilRow = document.createElement('div');
+    utilRow.className = 'card-util-row';
+
     const expandBtn = document.createElement('button');
+    expandBtn.type = 'button';
     expandBtn.className = 'expand-btn';
     expandBtn.textContent = 'Show message';
+
+    const unsubBtn = document.createElement('button');
+    unsubBtn.type = 'button';
+    unsubBtn.className = 'unsub-btn';
+    unsubBtn.textContent = 'Unsubscribe';
+    unsubBtn.hidden = !msg.unsubscribeUrl;
+    unsubBtn.addEventListener('click', () => {
+      if (!msg.unsubscribeUrl) return;
+      window.open(msg.unsubscribeUrl, '_blank', 'noopener,noreferrer');
+      showSnackbar(`Opened unsubscribe page for ${msg.sender}`, null);
+    });
+
+    utilRow.append(expandBtn, unsubBtn);
 
     const bodyEl = document.createElement('div');
     bodyEl.className = 'card-body hidden';
@@ -137,7 +154,12 @@ function render() {
       expandBtn.textContent = 'Loading…';
       try {
         if (!bodyEl.dataset.loaded) {
-          bodyEl.textContent = await fetchMessageBody(msg.id);
+          const res = await fetchMessageBody(msg.id);
+          bodyEl.textContent = typeof res === 'string' ? res : res.text;
+          if (!msg.unsubscribeUrl && res?.unsubscribeUrl) {
+            msg.unsubscribeUrl = res.unsubscribeUrl;
+            unsubBtn.hidden = false;
+          }
           bodyEl.dataset.loaded = '1';
         }
         bodyEl.classList.remove('hidden');
@@ -162,7 +184,7 @@ function render() {
     delBtn.addEventListener('click', () => handleDelete(msg, card));
 
     actions.append(keepBtn, delBtn);
-    card.append(meta, subj, snippet, expandBtn, bodyEl, actions);
+    card.append(meta, subj, snippet, utilRow, bodyEl, actions);
     els.updatesList.append(card);
   }
 }

@@ -73,19 +73,88 @@ function stripCssNoise(text = '') {
     .trim();
 }
 
+function cleanReadableText(text = '') {
+  if (!text) return '';
+  let out = stripCssNoise(text);
+  // Remove HTML comments and any stray raw HTML tags that slipped through
+  out = out
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<\/?[a-z][^>]*>/gi, ' ');
+  // Remove ugly parenthesized / bracketed / angle-bracketed raw URLs (e.g. Nextdoor tracking links)
+  out = out
+    .replace(/\(\s*https?:\/\/[^\s)]+\s*\)/gi, '')
+    .replace(/\[\s*https?:\/\/[^\s\]]+\s*\]/gi, '')
+    .replace(/<\s*https?:\/\/[^\s>]+\s*>/gi, '');
+  // Remove standalone raw URL lines and overly long inline tracking URLs
+  out = out
+    .replace(/^\s*https?:\/\/\S+\s*$/gim, '')
+    .replace(/https?:\/\/\S{45,}/gi, '');
+  // Remove decorative ASCII divider lines and empty brackets
+  out = out
+    .replace(/^\s*[-=_*~|•·]{3,}\s*$/gm, '')
+    .replace(/\[\s*\]|\(\s*\)/g, '');
+  // Strip invisible preheader characters and collapse whitespace
+  return out
+    .replace(/[\u00ad\u034f\u200b-\u200f\u2028\u2029\ufeff]+/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function htmlToCleanText(html = '') {
   if (!html) return '';
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('style, script, head, title, noscript, svg, meta, link, img, iframe, object').forEach((el) => el.remove());
+  const withoutComments = String(html).replace(/<!--[\s\S]*?-->/g, ' ');
+  const doc = new DOMParser().parseFromString(withoutComments, 'text/html');
+  doc.querySelectorAll('style, script, head, title, noscript, svg, meta, link, img, iframe, object, [style*="display:none"], [style*="display: none"]').forEach((el) => el.remove());
   doc.querySelectorAll('br').forEach((el) => el.replaceWith('\n'));
   doc.querySelectorAll('p, div, li, tr, h1, h2, h3, h4, h5, h6, section, article, blockquote').forEach((el) => {
     el.prepend(doc.createTextNode('\n'));
     el.append(doc.createTextNode('\n'));
   });
   const text = (doc.body?.textContent || '')
-    .replace(/[\u034f\u200b-\u200f\ufeff]+/g, '')
+    .replace(/[\u00ad\u034f\u200b-\u200f\ufeff]+/g, '')
     .replace(/\u00a0/g, ' ');
-  return stripCssNoise(text);
+  return cleanReadableText(text);
+}
+
+/**
+ * Parses an RFC 2369 List-Unsubscribe header and returns the best clickable URL
+ * (preferring https:// over mailto:).
+ */
+export function parseListUnsubscribe(headerVal = '') {
+  if (!headerVal) return '';
+  const urls = [];
+  const rx = /<([^>]+)>/g;
+  let m;
+  while ((m = rx.exec(headerVal)) !== null) {
+    const u = (m[1] || '').trim();
+    if (/^https?:\/\//i.test(u) || /^mailto:/i.test(u)) urls.push(u);
+  }
+  if (!urls.length) {
+    const bare = String(headerVal).match(/https?:\/\/[^\s,;>]+/i);
+    if (bare) urls.push(bare[0]);
+  }
+  return urls.find((u) => /^https?:\/\//i.test(u)) || urls[0] || '';
+}
+
+function findUnsubscribeUrlInHtml(html = '') {
+  if (!html) return '';
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const links = Array.from(doc.querySelectorAll('a[href]'));
+    for (const a of links) {
+      const href = (a.getAttribute('href') || '').trim();
+      const label = (a.textContent || '').trim();
+      if (!/^https?:\/\//i.test(href)) continue;
+      if (/unsubscribe|opt[\s-]?out|email preferences|manage subscriptions/i.test(`${label} ${href}`)) {
+        return href;
+      }
+    }
+  } catch {}
+  return '';
 }
 
 function findPartByMime(payload, mimeType) {
@@ -104,24 +173,15 @@ function extractPlainText(payload) {
   if (!payload) return '';
   const plainData = findPartByMime(payload, 'text/plain');
   const htmlData = findPartByMime(payload, 'text/html');
+  // Prefer clean HTML-to-text when HTML exists, as it avoids raw tracking URL dumps common in text/plain
+  if (htmlData) {
+    const fromHtml = htmlToCleanText(decodeBase64Url(htmlData));
+    if (fromHtml && fromHtml.length >= 20) return fromHtml;
+  }
   if (plainData) {
     const raw = decodeBase64Url(plainData);
-    const hasMarkupOrCss = /<(?:html|body|div|table|p|br|style)\b|@media\b|!important\s*;/i.test(raw);
-    if (!hasMarkupOrCss) {
-      return raw
-        .replace(/[\u034f\u200b-\u200f\ufeff]+/g, '')
-        .replace(/\r\n/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-    }
-    if (htmlData) {
-      const fromHtml = htmlToCleanText(decodeBase64Url(htmlData));
-      if (fromHtml) return fromHtml;
-    }
-    return htmlToCleanText(raw);
-  }
-  if (htmlData) {
-    return htmlToCleanText(decodeBase64Url(htmlData));
+    const cleaned = cleanReadableText(raw);
+    if (cleaned) return cleaned;
   }
   if (payload.body?.data) {
     return htmlToCleanText(decodeBase64Url(payload.body.data));
@@ -227,7 +287,7 @@ export async function listUpdateMessages({ days = 7, maxResults = 40 } = {}) {
 
   const items = await Promise.all(
     ids.map((id) =>
-      gmailFetch(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`)
+      gmailFetch(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe`)
     )
   );
 
@@ -245,13 +305,19 @@ export async function listUpdateMessages({ days = 7, maxResults = 40 } = {}) {
       dateMs: Number(m.internalDate || 0),
       snippet: decodeHtmlEntities(m.snippet || ''),
       unread: (m.labelIds || []).includes('UNREAD'),
+      unsubscribeUrl: parseListUnsubscribe(headers['list-unsubscribe'] || ''),
     };
   }).sort((a, b) => b.dateMs - a.dateMs);
 }
 
 export async function fetchMessageBody(id) {
   const full = await gmailFetch(`/messages/${id}?format=full`);
-  return extractPlainText(full?.payload) || full?.snippet || '(No readable text body)';
+  const htmlData = findPartByMime(full?.payload, 'text/html');
+  const unsubscribeFromHtml = htmlData ? findUnsubscribeUrlInHtml(decodeBase64Url(htmlData)) : '';
+  return {
+    text: extractPlainText(full?.payload) || cleanReadableText(full?.snippet || '') || '(No readable text body)',
+    unsubscribeUrl: unsubscribeFromHtml,
+  };
 }
 
 export async function keepMessage(id, { useLabel = true, threadId = '' } = {}) {
