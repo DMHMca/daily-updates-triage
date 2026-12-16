@@ -6,10 +6,11 @@ import {
   keepMessage,
   listUpdateMessages,
   requestAccessToken,
+  sendOneClickUnsubscribe,
   trashMessage,
   undoKeep,
   undoTrash,
-} from './gmail-updates.js?v=1.5';
+} from './gmail-updates.js?v=1.6';
 
 const STORAGE_KEY = 'updates_triage_settings_v1';
 
@@ -134,6 +135,20 @@ function render() {
     unsubBtn.className = 'unsub-btn';
     unsubBtn.textContent = 'Unsubscribe';
     unsubBtn.addEventListener('click', async () => {
+      if (msg.unsubscribeUrl && msg.unsubscribeOneClick) {
+        unsubBtn.disabled = true;
+        unsubBtn.textContent = 'Unsubscribing…';
+        try {
+          await sendOneClickUnsubscribe(msg.unsubscribeUrl);
+          unsubBtn.textContent = 'Unsubscribed';
+          showSnackbar(`Sent one-click unsubscribe to ${msg.sender}`, null);
+        } catch (err) {
+          unsubBtn.disabled = false;
+          unsubBtn.textContent = 'Unsubscribe';
+          showSnackbar(`Unsubscribe failed: ${err.message}`, null);
+        }
+        return;
+      }
       if (msg.unsubscribeUrl) {
         window.open(msg.unsubscribeUrl, '_blank', 'noopener,noreferrer');
         showSnackbar(`Opened unsubscribe page for ${msg.sender}`, null);

@@ -287,7 +287,7 @@ export async function listUpdateMessages({ days = 7, maxResults = 40 } = {}) {
 
   const items = await Promise.all(
     ids.map((id) =>
-      gmailFetch(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe`)
+      gmailFetch(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Unsubscribe-Post`)
     )
   );
 
@@ -297,6 +297,10 @@ export async function listUpdateMessages({ days = 7, maxResults = 40 } = {}) {
     );
     const rawFrom = headers.from || 'Unknown sender';
     const senderName = rawFrom.replace(/<[^>]+>/g, '').replace(/"/g, '').trim() || rawFrom;
+    const unsubUrl = parseListUnsubscribe(headers['list-unsubscribe'] || '');
+    const isOneClickPost = Boolean(
+      unsubUrl && /^https?:\/\//i.test(unsubUrl) && /one-click/i.test(headers['list-unsubscribe-post'] || '')
+    );
     return {
       id: m.id,
       threadId: m.threadId,
@@ -305,9 +309,24 @@ export async function listUpdateMessages({ days = 7, maxResults = 40 } = {}) {
       dateMs: Number(m.internalDate || 0),
       snippet: decodeHtmlEntities(m.snippet || ''),
       unread: (m.labelIds || []).includes('UNREAD'),
-      unsubscribeUrl: parseListUnsubscribe(headers['list-unsubscribe'] || ''),
+      unsubscribeUrl: unsubUrl,
+      unsubscribeOneClick: isOneClickPost,
     };
   }).sort((a, b) => b.dateMs - a.dateMs);
+}
+
+/**
+ * Executes an RFC 8058 One-Click Unsubscribe POST request.
+ * Uses a CORS-safelisted simple POST (application/x-www-form-urlencoded, no-cors)
+ * so the browser transmits the exact one-click payload without preflight failure.
+ */
+export async function sendOneClickUnsubscribe(url) {
+  await fetch(url, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'List-Unsubscribe=One-Click',
+  });
 }
 
 export async function fetchMessageBody(id) {
